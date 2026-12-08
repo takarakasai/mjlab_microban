@@ -42,7 +42,7 @@ uv run python src/mjlab_microban/scripts/export_onnx.py --checkpoint logs/rsl_rl
 - `uv sync` で bam の取得に失敗する: pyproject の bam は https で取得するように変更済みです。
   プロキシ環境では `git` の https 設定を確認してください。
 - メモリ不足（CUDA out of memory）: `--env.scene.num-envs` を下げる。
-- サーボの実測重量が分かったら、microban 側の `src/model/update_servo_mass.py --delta-g <実測 - 18.5>` で
+- サーボの実測重量が分かったら、microban 側の `src/model/update_servo_mass.py --delta-g <実測g - 18>` で（18 g は XL330 の重量）
   MJCF を作り直し、`robot_hd1910.xml` を差し替えてから学習し直す。
 
 ## 実機での注意
