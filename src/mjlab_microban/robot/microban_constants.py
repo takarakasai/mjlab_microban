@@ -15,7 +15,11 @@ from mjlab.actuator import XmlActuatorCfg
 from mjlab.entity import EntityArticulationInfoCfg, EntityCfg
 from mjlab.utils.spec_config import CollisionCfg
 
-MICROBAN_XML: Path = Path(os.path.dirname(__file__)) / "microban" / "robot.xml"
+# "hd1910" (Feetech HD-1910-C001) or "xl330" (Dynamixel XL330-M288-T, original build).
+SERVO_MODEL: str = os.environ.get("MICROBAN_SERVO", "hd1910")
+
+_ROBOT_DIR = Path(os.path.dirname(__file__))
+MICROBAN_XML: Path = _ROBOT_DIR / "microban" / ("robot_hd1910.xml" if SERVO_MODEL == "hd1910" else "robot.xml")
 assert MICROBAN_XML.exists(), f"XML not found: {MICROBAN_XML}"
 
 def get_spec() -> mujoco.MjSpec:
@@ -56,18 +60,34 @@ FULL_COLLISION = CollisionCfg(
 
 from bam.mjlab import BamActuatorCfg
 
-actuators = BamActuatorCfg(
-    motor_name="xl330",
-    model="m6",
-    target_names_expr=(r".*",),
-    kp_fw=125,
-    vin_range=(7.0, 8.0),
-    vin_drop_gain_range=(0.0, 0.2),
-    vin_min=6.0,
-    max_current=1.75,
-    delay_min_lag=3,
-    delay_max_lag=6,
-)
+if SERVO_MODEL == "hd1910":
+    # HD-1910 BAM m6 fit (STS3215 control law). kp_fw is the HD-1910 firmware P register:
+    # the robot walks at 6 (microban src/constants.py HD1910_PD_RL). max_current is the
+    # protection current written by microban's hd1910_setup.py (500 x 6.5 mA).
+    actuators = BamActuatorCfg(
+        json_path=str(_ROBOT_DIR / "params" / "hd1910_m6.json"),
+        target_names_expr=(r".*",),
+        kp_fw=6,
+        vin_range=(7.0, 8.0),
+        vin_drop_gain_range=(0.0, 0.2),
+        vin_min=6.0,
+        max_current=3.25,
+        delay_min_lag=3,
+        delay_max_lag=6,
+    )
+else:
+    actuators = BamActuatorCfg(
+        motor_name="xl330",
+        model="m6",
+        target_names_expr=(r".*",),
+        kp_fw=125,
+        vin_range=(7.0, 8.0),
+        vin_drop_gain_range=(0.0, 0.2),
+        vin_min=6.0,
+        max_current=1.75,
+        delay_min_lag=3,
+        delay_max_lag=6,
+    )
 
 # -- Old actuator (XML position, MuJoCo default) --
 # actuators = XmlActuatorCfg(
