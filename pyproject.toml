@@ -27,5 +27,5 @@ exclude = [
 ]
 
 [tool.uv.sources]
-bam = { git = "ssh://git@github.com/rhoban/bam", branch = "doc" }
+bam = { git = "https://github.com/Rhoban/bam", branch = "doc" }
 
