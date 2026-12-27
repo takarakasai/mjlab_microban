@@ -150,6 +150,25 @@ class upright:
         del env_ids  # Unused.
 
 
+def track_yaw_velocity(
+    env: ManagerBasedRlEnv,
+    std: float,
+    command_name: str,
+    asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
+) -> torch.Tensor:
+    """Reward tracking of the commanded yaw rate only.
+
+    mjlab's ``track_angular_velocity`` also adds the squared roll/pitch rates to the error.
+    With the HD-1910 the trunk rocks enough to keep that reward near zero whatever the yaw
+    rate is, so the policy never learns to steer. Rocking is still penalized by
+    ``body_ang_vel``.
+    """
+    asset: Entity = env.scene[asset_cfg.name]
+    command = env.command_manager.get_command(command_name)
+    error = torch.square(command[:, 2] - asset.data.root_link_ang_vel_b[:, 2])
+    return torch.exp(-error / std**2)
+
+
 def feet_distance_penalty(
     env: ManagerBasedRlEnv,
     min_dist: float,

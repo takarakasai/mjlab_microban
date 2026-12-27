@@ -67,6 +67,7 @@ from mjlab_microban.tasks.mdp import (
     set_push_parameters,
     no_stepping_penalty,
     feet_distance_penalty,
+    track_yaw_velocity,
     penalize_stepping_while_standing,
     stepping_curriculum,
     UniformVelocityCommandWithRotation,
@@ -205,6 +206,7 @@ def make_microban_velocity_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
     cfg.rewards["track_linear_velocity"].params["std"] = np.sqrt(0.1)
     cfg.rewards["track_linear_velocity"].weight = 2.0
 
+    cfg.rewards["track_angular_velocity"].func = track_yaw_velocity
     cfg.rewards["track_angular_velocity"].params["std"] = np.sqrt(0.5)
     cfg.rewards["track_angular_velocity"].weight = 2.0
 
