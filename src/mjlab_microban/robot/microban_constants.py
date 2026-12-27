@@ -60,11 +60,13 @@ FULL_COLLISION = CollisionCfg(
 
 from bam.mjlab import BamActuatorCfg
 
+from mjlab_microban.robot.hd1910_actuator import FeetechBamActuatorCfg
+
 if SERVO_MODEL == "hd1910":
     # HD-1910 BAM m6 fit (STS3215 control law). kp_fw is the HD-1910 firmware P register:
     # the robot walks at 6 (microban src/constants.py HD1910_PD_RL). max_current is the
     # protection current written by microban's hd1910_setup.py (500 x 6.5 mA).
-    actuators = BamActuatorCfg(
+    actuators = FeetechBamActuatorCfg(
         json_path=str(_ROBOT_DIR / "params" / "hd1910_m6.json"),
         target_names_expr=(r".*",),
         kp_fw=6,
@@ -72,7 +74,7 @@ if SERVO_MODEL == "hd1910":
         vin_drop_gain_range=(0.0, 0.2),
         vin_min=6.0,
         max_current=3.25,
-        delay_min_lag=3,
+        delay_min_lag=2,  # microban's `make sim` uses 2
         delay_max_lag=6,
     )
 else:
