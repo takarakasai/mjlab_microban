@@ -158,15 +158,62 @@ def track_yaw_velocity(
 ) -> torch.Tensor:
     """Reward tracking of the commanded yaw rate only.
 
-    mjlab's ``track_angular_velocity`` also adds the squared roll/pitch rates to the error.
-    With the HD-1910 the trunk rocks enough to keep that reward near zero whatever the yaw
-    rate is, so the policy never learns to steer. Rocking is still penalized by
-    ``body_ang_vel``.
+    Unlike mjlab's ``track_angular_velocity``, the roll/pitch rates are left out: they are
+    already penalized by ``body_ang_vel``.
     """
     asset: Entity = env.scene[asset_cfg.name]
     command = env.command_manager.get_command(command_name)
     error = torch.square(command[:, 2] - asset.data.root_link_ang_vel_b[:, 2])
     return torch.exp(-error / std**2)
+
+
+class track_mean_velocity:
+    """Reward tracking of the command by the velocity averaged over the last ``window_s``.
+
+    Walking swings the trunk velocity within every step. The exponential reward on the
+    instantaneous value is then nearly flat in the mean: a policy that turns in short bursts
+    scores as well when it veers as when it walks straight. Averaging over a full gait cycle
+    makes the mean velocity count.
+
+    Args:
+        std: Standard deviation of the Gaussian kernel.
+        axes: "yaw" for the yaw rate, "linear" for the planar velocity (body frame).
+        window_s: Averaging window, at least one gait cycle.
+    """
+
+    def __init__(self, cfg: RewardTermCfg, env: ManagerBasedRlEnv):
+        steps = max(1, round(cfg.params["window_s"] / env.step_dt))
+        dim = {"yaw": 1, "linear": 2}[cfg.params["axes"]]
+        self._buf = torch.zeros(env.num_envs, steps, dim, device=env.device)
+        self._count = torch.zeros(env.num_envs, dtype=torch.long, device=env.device)
+        self._i = 0
+
+    def __call__(
+        self,
+        env: ManagerBasedRlEnv,
+        std: float,
+        command_name: str,
+        axes: str,
+        window_s: float,
+        asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
+    ) -> torch.Tensor:
+        del window_s  # Used at construction.
+        asset: Entity = env.scene[asset_cfg.name]
+        command = env.command_manager.get_command(command_name)
+        if axes == "yaw":
+            target, actual = command[:, 2:3], asset.data.root_link_ang_vel_b[:, 2:3]
+        else:
+            target, actual = command[:, :2], asset.data.root_link_lin_vel_b[:, :2]
+        # Average the error, so that a command change does not count against the past motion
+        self._buf[:, self._i] = actual - target
+        self._i = (self._i + 1) % self._buf.shape[1]
+        self._count = torch.clamp(self._count + 1, max=self._buf.shape[1])
+        mean_error = self._buf.sum(dim=1) / self._count.unsqueeze(1)
+        return torch.exp(-torch.sum(torch.square(mean_error), dim=1) / std**2)
+
+    def reset(self, env_ids: torch.Tensor) -> None:
+        self._buf[env_ids] = 0.0
+        self._count[env_ids] = 0
 
 
 def feet_distance_penalty(

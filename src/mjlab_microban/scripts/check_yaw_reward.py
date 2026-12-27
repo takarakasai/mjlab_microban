@@ -5,7 +5,8 @@
 #     http://www.apache.org/licenses/LICENSE-2.0
 
 """Why is the yaw rate (not) tracked? Prints, per command, the mean yaw rate, the squared
-roll/pitch rate, and mjlab's combined reward next to the yaw-only one.
+roll/pitch rate, and mjlab's combined reward, the yaw-only one and
+the one on the 0.5 s mean, each as is and with the mean yaw rate shifted onto the command.
 
 Usage: uv run python src/mjlab_microban/scripts/check_yaw_reward.py CHECKPOINT [DEVICE]
 """
@@ -32,4 +33,6 @@ with torch.inference_mode():
 Z=torch.stack(Z);X=torch.stack(X)
 for i,c in enumerate(C[:4]):
   z=Z[:,i::4]; x=X[:,i::4]; ez=(z-c[2])**2
-  print(c.tolist(),"yaw %.2f xy2 %.2f  reward now %.3f, yaw-only %.3f, if yaw mean perfect: now %.3f"%(z.mean(),x.mean(),torch.exp(-(ez+x)/.5).mean(),torch.exp(-ez/.5).mean(),torch.exp(-((z-z.mean(0))**2+x)/.5).mean()))
+  m=lambda q: torch.exp(-(q.unfold(0,25,1).mean(-1)-c[2])**2/.5).mean()
+  zc=z-z.mean(0)+c[2]; ec=(zc-c[2])**2; f=lambda q: torch.exp(-q/.5).mean()
+  print(c.tolist(),"yaw %.2f xy2 %.2f | mjlab %.2f -> %.2f | yaw-only %.2f -> %.2f | 0.5 s mean %.2f -> %.2f"%(z.mean(),x.mean(),f(ez+x),f(ec+x),f(ez),f(ec),m(z),m(zc)))
