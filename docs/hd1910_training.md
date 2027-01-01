@@ -25,7 +25,10 @@ uv sync
 uv run play Mjlab-Velocity-Microban --agent zero
 
 # 2. 学習（GPU の VRAM が足りなければ num-envs を 2048 や 1024 に下げる）
-uv run train Mjlab-Velocity-Microban --env.scene.num-envs 4096
+uv run train Mjlab-Velocity-Microban --env.scene.num-envs 4096 --agent.logger tensorboard
+
+# 摩擦の計算の確認（GPU 不要、1 分ほど）
+uv run python tests/test_bam_friction.py
 
 # 3. 結果の確認
 uv run play Mjlab-Velocity-Microban --checkpoint-file logs/rsl_rl/mjlab_microban_velocity/<日付>/model_<番号>.pt
@@ -39,8 +42,9 @@ uv run python src/mjlab_microban/scripts/export_onnx.py --checkpoint logs/rsl_rl
 
 ## うまくいかないとき
 
-- `uv sync` で bam の取得に失敗する: pyproject の bam は https で取得するように変更済みです。
+- `uv sync` で bam の取得に失敗する: bam は microban のシミュレーションと同じ版（git の 34936e2）に固定しています。
   プロキシ環境では `git` の https 設定を確認してください。
+- 依存パッケージは 2026 年 7 月時点の版に固定しています（pyproject の `exclude-newer`）。mjlab 1.3.0 は新しい torch では動きません。
 - メモリ不足（CUDA out of memory）: `--env.scene.num-envs` を下げる。
 - サーボの実測重量が分かったら、microban 側の `src/model/update_servo_mass.py --delta-g <実測g - 18>` で（18 g は XL330 の重量）
   MJCF を作り直し、`robot_hd1910.xml` を差し替えてから学習し直す。
@@ -49,3 +53,4 @@ uv run python src/mjlab_microban/scripts/export_onnx.py --checkpoint logs/rsl_rl
 
 - 最初は吊った状態で `walk` を動かし、関節の向き・ゼロ点（microban 側の `HD1910_DIRECTION`, `HD1910_ZERO_OFFSET`）を確認してください。
 - 学習時の kp は 6（HD-1910 ファーム単位）、Kd は 20 です。実機側の `HD1910_PD_RL` と一致させてください。
+- 転ばないことだけで判断しないでください。その場に立つだけのポリシーでも、シミュレーションではあまり転びません。指令した速度で進むかも確認します。

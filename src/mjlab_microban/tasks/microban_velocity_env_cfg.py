@@ -67,6 +67,8 @@ from mjlab_microban.tasks.mdp import (
     set_push_parameters,
     no_stepping_penalty,
     feet_distance_penalty,
+    track_mean_velocity,
+    track_yaw_velocity,
     penalize_stepping_while_standing,
     stepping_curriculum,
     UniformVelocityCommandWithRotation,
@@ -198,15 +200,24 @@ def make_microban_velocity_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
     cfg.observations["actor"].terms["base_ang_vel"].delay_max_lag = 3
     cfg.observations["actor"].terms["base_ang_vel"].delay_update_period = 64
     cfg.observations["actor"].terms["projected_gravity"].delay_min_lag = 0
-    cfg.observations["actor"].terms["projected_gravity"].delay_max_lag = 3
+    cfg.observations["actor"].terms["projected_gravity"].delay_max_lag = 4  # microban's `make sim` uses 4
     cfg.observations["actor"].terms["projected_gravity"].delay_update_period = 64
 
     #---------------------------- Rewards ---------------------------
     cfg.rewards["track_linear_velocity"].params["std"] = np.sqrt(0.1)
     cfg.rewards["track_linear_velocity"].weight = 2.0
 
+    cfg.rewards["track_angular_velocity"].func = track_yaw_velocity
     cfg.rewards["track_angular_velocity"].params["std"] = np.sqrt(0.5)
-    cfg.rewards["track_angular_velocity"].weight = 2.0
+    cfg.rewards["track_angular_velocity"].weight = 1.0
+
+    # Mean velocity over 0.5 s (a gait cycle is 0.4 s): keeps the robot from veering
+    for axes, std, weight in (("yaw", np.sqrt(0.5), 2.0), ("linear", np.sqrt(0.03), 1.0)):
+        cfg.rewards[f"track_mean_{axes}"] = RewardTermCfg(
+            func=track_mean_velocity,
+            weight=weight,
+            params={"std": std, "command_name": "twist", "axes": axes, "window_s": 0.5},
+        )
 
     std_standing = {
         r".*head.*": 0.3,
