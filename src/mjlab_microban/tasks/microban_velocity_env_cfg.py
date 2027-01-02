@@ -196,11 +196,12 @@ def make_microban_velocity_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
     cfg.observations["actor"].terms["base_ang_vel"] = deepcopy(cfg.observations["actor"].terms["base_ang_vel"])
     cfg.observations["actor"].terms["base_ang_vel"].noise = Unoise(n_min=-0.03, n_max=0.03)
 
+    # 0-160 ms: the delay of the real IMU is not measured yet (microban's `make sim` uses 60 / 80 ms)
     cfg.observations["actor"].terms["base_ang_vel"].delay_min_lag = 0
-    cfg.observations["actor"].terms["base_ang_vel"].delay_max_lag = 3
+    cfg.observations["actor"].terms["base_ang_vel"].delay_max_lag = 8
     cfg.observations["actor"].terms["base_ang_vel"].delay_update_period = 64
     cfg.observations["actor"].terms["projected_gravity"].delay_min_lag = 0
-    cfg.observations["actor"].terms["projected_gravity"].delay_max_lag = 4  # microban's `make sim` uses 4
+    cfg.observations["actor"].terms["projected_gravity"].delay_max_lag = 8
     cfg.observations["actor"].terms["projected_gravity"].delay_update_period = 64
 
     #---------------------------- Rewards ---------------------------
