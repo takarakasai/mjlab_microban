@@ -196,12 +196,12 @@ def make_microban_velocity_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
     cfg.observations["actor"].terms["base_ang_vel"] = deepcopy(cfg.observations["actor"].terms["base_ang_vel"])
     cfg.observations["actor"].terms["base_ang_vel"].noise = Unoise(n_min=-0.03, n_max=0.03)
 
-    # 0-160 ms: the delay of the real IMU is not measured yet (microban's `make sim` uses 60 / 80 ms)
+    # 0-140 ms: the delay of the real IMU is not measured yet (microban's `make sim` uses 60 / 80 ms)
     cfg.observations["actor"].terms["base_ang_vel"].delay_min_lag = 0
-    cfg.observations["actor"].terms["base_ang_vel"].delay_max_lag = 8
+    cfg.observations["actor"].terms["base_ang_vel"].delay_max_lag = 7
     cfg.observations["actor"].terms["base_ang_vel"].delay_update_period = 64
     cfg.observations["actor"].terms["projected_gravity"].delay_min_lag = 0
-    cfg.observations["actor"].terms["projected_gravity"].delay_max_lag = 8
+    cfg.observations["actor"].terms["projected_gravity"].delay_max_lag = 7
     cfg.observations["actor"].terms["projected_gravity"].delay_update_period = 64
 
     #---------------------------- Rewards ---------------------------
@@ -213,7 +213,9 @@ def make_microban_velocity_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
     cfg.rewards["track_angular_velocity"].weight = 1.0
 
     # Mean velocity over 0.5 s (a gait cycle is 0.4 s): keeps the robot from veering
-    for axes, std, weight in (("yaw", np.sqrt(0.5), 2.0), ("linear", np.sqrt(0.03), 1.0)):
+    # The linear term is heavy: with long IMU delays the policy otherwise trades speed for safety
+    # (almost no side steps, 0.2 m/s at a 0.7 m/s command)
+    for axes, std, weight in (("yaw", np.sqrt(0.5), 2.0), ("linear", np.sqrt(0.06), 4.0)):
         cfg.rewards[f"track_mean_{axes}"] = RewardTermCfg(
             func=track_mean_velocity,
             weight=weight,
